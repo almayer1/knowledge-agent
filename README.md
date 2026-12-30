@@ -4,6 +4,10 @@ A RAG-based AI assistant that ingests your notes and documents, stores them in a
 
 Built for students who use **GoodNotes** — export your handwritten lecture notes as PDFs and ask questions about them instantly. Also supports typed PDFs, textbooks, and plain text files.
 
+![Knowledge Agent answering a question with cited sources](docs/screenshot.png)
+
+*A real answer from llama3.2, using sample notes. Small local models can make mistakes, so check the cited source.*
+
 ---
 
 ## What it does
