@@ -17,7 +17,8 @@ Built for students who use **GoodNotes** — export your handwritten lecture not
 - **Generates** grounded answers using a local LLM (Ollama) with inline source citations
 - **Exposes** a REST API via FastAPI for programmatic access
 - **Provides** a Streamlit frontend with file upload, query interface, and source display
-- **Handles errors** gracefully — empty folders, unsupported files, Ollama not running, corrupted PDFs
+- **Remembers** recent messages in the web app, so you can ask follow-up questions
+- **Handles common errors** with clear messages — empty folders, empty questions, an empty knowledge base
 
 ---
 
@@ -59,7 +60,7 @@ data/raw/
           v
      chunk_document()
      Overlapping 500-char chunks with 50-char overlap
-     Each chunk carries source, page, position metadata
+     Each chunk carries source, type, position metadata
           |
           v
      ChromaDB (data/chroma/)
@@ -94,7 +95,7 @@ data/raw/
 ### 1. Clone the repo
 
 ```bash
-git clone https://github.com/yourusername/knowledge-agent.git
+git clone https://github.com/almayer1/knowledge-agent.git
 cd knowledge-agent
 ```
 
@@ -241,22 +242,20 @@ uv run python -m main stats
 
 > **Note:** A confidence warning appears if OCR quality is low (below 65%). This usually means the handwriting was unclear or the PDF was a low quality scan — double check that content manually.
 
-> **Tip:** If your GoodNotes PDF exports clean text via pdfplumber (digital stylus notes), the system automatically skips OCR and uses direct text extraction instead — faster and 100% accurate.
+> **Tip:** If your GoodNotes PDF exports clean text via pdfplumber (digital stylus notes), the system automatically skips OCR and uses direct text extraction instead, which is faster and more accurate.
 
 ---
 
 ## Error Handling
 
-The system handles common failure cases gracefully:
+The system handles these common cases:
 
-| Situation | Behaviour |
+| Situation | Behavior |
 |---|---|
 | `data/raw/` is empty | Warns and exits cleanly |
-| Unsupported file type in folder | Skips file, warns, continues |
-| File has bad encoding | Skips file, warns, continues |
-| Empty or corrupted PDF | Skips file, warns, continues |
-| Ollama not running | Clear error with fix instructions |
-| Empty knowledge base on query | Tells user to run ingest first |
+| Unsupported file type in folder | Ignored; only `.txt` and `.pdf` files are read |
+| Ollama not running (CLI) | Clear error with fix instructions |
+| Empty knowledge base on query (CLI) | Tells user to run ingest first |
 | Empty question string | Prompts user to enter a question |
 | chunk_overlap >= chunk_size | Caught at startup by Pydantic validator |
 | API unreachable from UI | Connection error shown in Streamlit |
@@ -297,7 +296,6 @@ All settings can be overridden in `.env`:
 | Setting | Default | Description |
 |---|---|---|
 | `LLM_MODEL` | `llama3.2` | Ollama model to use |
-| `LLM_BASE_URL` | `http://localhost:11434/v1` | Ollama server URL |
 | `CHUNK_SIZE` | `500` | Characters per chunk |
 | `CHUNK_OVERLAP` | `50` | Overlap between chunks (must be < CHUNK_SIZE) |
 | `TOP_K` | `5` | Chunks retrieved per query |
@@ -332,13 +330,13 @@ tests/test_retriever.py::test_sources_formatting PASSED
 
 **RAG (Retrieval-Augmented Generation)** — instead of asking the LLM to answer from memory (where it hallucinates), relevant chunks are first retrieved from the vector database and passed as context. The LLM reasons over your actual notes.
 
-**Chunking with overlap** — documents are split into ~500 character pieces with 50 character overlap at boundaries. Overlap prevents answers from being cut in half at chunk edges.
+**Chunking with overlap** — documents are split into ~500 character pieces with 50 character overlap at boundaries. Overlap helps keep answers from being cut in half at chunk edges.
 
 **Cosine similarity** — ChromaDB finds relevant chunks by measuring the angle between vectors. Semantically similar text produces similar vectors even if the exact words differ. "What makes cells produce energy?" finds mitochondria notes without those exact words appearing.
 
 **Auto-detection** — PDFs are automatically routed to the right reader. pdfplumber checks for a text layer first. If found, it extracts directly. If not (GoodNotes handwriting), Apple Vision OCR is used.
 
-**Upsert** — re-ingesting the same file updates existing chunks rather than creating duplicates. Safe to run ingest as many times as you want.
+**Skipping repeats** — the web app and API skip files they have already ingested, matched by file name.
 
 ---
 
@@ -347,8 +345,10 @@ tests/test_retriever.py::test_sources_formatting PASSED
 - [x] `add-file` CLI command — copy and ingest a single file in one step
 - [x] FastAPI REST API
 - [x] Streamlit web UI with drag and drop upload
-- [ ] Incremental ingestion — skip already ingested files for speed
+- [x] Conversation memory for follow-up questions in the web app
+- [x] Incremental ingestion in the web app and API — skip already ingested files
+- [ ] Incremental ingestion in the CLI
+- [ ] Skip damaged or badly encoded files with a warning
 - [ ] Markdown file support
-- [ ] Conversation memory for follow-up questions
 - [ ] Re-ranking for improved retrieval quality
 - [ ] Answer logging and stats dashboard
